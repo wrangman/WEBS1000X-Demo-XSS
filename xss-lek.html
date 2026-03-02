@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>XSS-lek: textContent vs innerHTML</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; margin: 0; background: #0b0f19; color: #e8eefc; }
+    .wrap { max-width: 780px; margin: 0 auto; padding: 44px 18px 70px; }
+    .hero { padding: 24px 18px; border: 1px solid rgba(255,255,255,.12); border-radius: 18px; background: rgba(255,255,255,.04); }
+    h1 { margin: 0 0 10px; font-size: 34px; letter-spacing: -0.02em; }
+    .sub { margin: 0 0 18px; color: rgba(232,238,252,.8); font-size: 16px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; }
+    input {
+      flex: 1 1 340px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      color: #e8eefc;
+      font-size: 15px;
+      outline: none;
+    }
+    input:focus { border-color: rgba(130,170,255,.55); box-shadow: 0 0 0 3px rgba(130,170,255,.14); }
+    button {
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.09);
+      color: #e8eefc;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: rgba(255,255,255,.12); }
+    .panels { margin-top: 14px; display: grid; gap: 10px; }
+    .panel {
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 16px;
+      overflow: hidden;
+      background: rgba(255,255,255,.03);
+    }
+    .panelHead {
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(255,255,255,.10);
+      font-size: 13px;
+      color: rgba(232,238,252,.75);
+    }
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 12px;
+      border: 1px solid rgba(255,255,255,.16);
+    }
+    .bad { background: rgba(255,80,80,.14); }
+    .good { background: rgba(80,255,160,.10); }
+    .out { padding: 14px; min-height: 56px; }
+    .hint {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.04);
+      color: rgba(232,238,252,.8);
+      font-size: 14px;
+    }
+    code { background: rgba(255,255,255,.08); padding: 2px 6px; border-radius: 8px; }
+    .examples { margin-top: 12px; display: grid; gap: 8px; }
+    .exBtn { text-align: left; width: 100%; }
+    .footer { margin-top: 18px; color: rgba(232,238,252,.55); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="hero">
+      <h1>XSS-lek</h1>
+      <p class="sub">Skriv text en gång. Se skillnaden direkt: <code>innerHTML</code> tolkar som HTML, <code>textContent</code> gör inte det.</p>
+
+      <div class="row">
+        <input id="in" placeholder='Skriv något… (eller klicka ett exempel nedan)' />
+        <button id="run">Testa</button>
+        <button id="clear">Rensa</button>
+      </div>
+
+      <div class="panels">
+        <div class="panel">
+          <div class="panelHead">
+            <span>Osäkert läge</span>
+            <span class="badge bad">innerHTML</span>
+          </div>
+          <div class="out" id="unsafeOut"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panelHead">
+            <span>Säkert läge</span>
+            <span class="badge good">textContent</span>
+          </div>
+          <div class="out" id="safeOut"></div>
+        </div>
+      </div>
+
+      <div class="hint" id="status">Status: (ingen payload körd)</div>
+
+      <div class="examples">
+        <button class="exBtn" data-v="<b>Hej!</b>">Exempel 1: <code>&lt;b&gt;Hej!&lt;/b&gt;</code></button>
+        <button class="exBtn" data-v='&lt;img src="x" onerror="document.getElementById(&quot;status&quot;).textContent=&quot;Status: ✅ payload kördes (XSS)&quot;"&gt;'>
+          Exempel 2 (ofarlig XSS): <code>&lt;img onerror=...&gt;</code>
+        </button>
+      </div>
+
+      <div class="footer">
+        Poängen: Om du stoppar användarinput i <code>innerHTML</code> kan den bli kod. Behandla text som text.
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const input = document.getElementById('in');
+    const unsafeOut = document.getElementById('unsafeOut');
+    const safeOut = document.getElementById('safeOut');
+    const status = document.getElementById('status');
+
+    function run() {
+      const v = String(input.value ?? '');
+      unsafeOut.innerHTML = v;     // medvetet osäkert (demo)
+      safeOut.textContent = v;     // säkert
+    }
+
+    document.getElementById('run').addEventListener('click', run);
+
+    document.getElementById('clear').addEventListener('click', () => {
+      input.value = '';
+      unsafeOut.innerHTML = '';
+      safeOut.textContent = '';
+      status.textContent = 'Status: (ingen payload körd)';
+    });
+
+    document.querySelectorAll('.exBtn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        input.value = btn.getAttribute('data-v') || '';
+        run();
+      });
+    });
+  </script>
+</body>
+</html>
